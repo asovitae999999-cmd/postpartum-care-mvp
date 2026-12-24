@@ -19,15 +19,19 @@ async function listMunicipalities() {
   };
 }
 
-async function createMunicipality({ code, name, isActive = true, adminUserId }) {
+async function createMunicipality({ code, name, notifyEmail = null, isActive = true, adminUserId }) {
   const trimmedCode = String(code || '').trim();
   const trimmedName = String(name || '').trim();
+  const trimmedEmail = notifyEmail ? String(notifyEmail).trim() : null;
 
   if (!/^\d{5}$/.test(trimmedCode)) {
     throw new AppError(400, 'INVALID_MUNICIPALITY_CODE', '自治体コードは5桁の数字で指定してください。');
   }
   if (!trimmedName || trimmedName.length > 100) {
     throw new AppError(400, 'INVALID_NAME', '自治体名は1〜100文字で指定してください。');
+  }
+  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    throw new AppError(400, 'INVALID_NOTIFY_EMAIL', '通知先メールアドレスの形式が不正です。');
   }
 
   const existing = await db.get(adminQueries.FIND_MUNICIPALITY_BY_CODE, [trimmedCode]);
@@ -42,6 +46,7 @@ async function createMunicipality({ code, name, isActive = true, adminUserId }) 
     await tx.run(adminQueries.INSERT_MUNICIPALITY, [
       trimmedCode,
       trimmedName,
+      trimmedEmail,
       activeFlag,
       nowIso,
       nowIso,
@@ -61,13 +66,14 @@ async function createMunicipality({ code, name, isActive = true, adminUserId }) 
   return {
     code: trimmedCode,
     name: trimmedName,
+    notify_email: trimmedEmail,
     is_active: Boolean(activeFlag),
     created_at: nowIso,
     updated_at: nowIso,
   };
 }
 
-async function updateMunicipality({ code, name, isActive, adminUserId }) {
+async function updateMunicipality({ code, name, notifyEmail, isActive, adminUserId }) {
   const trimmedCode = String(code || '').trim();
   const trimmedName = String(name || '').trim();
 
@@ -83,11 +89,23 @@ async function updateMunicipality({ code, name, isActive, adminUserId }) {
     throw new AppError(404, 'MUNICIPALITY_NOT_FOUND', '指定された自治体が見つかりません。');
   }
 
+  const nextEmail =
+    notifyEmail !== undefined ? (notifyEmail ? String(notifyEmail).trim() : null) : existing.notify_email;
+  if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+    throw new AppError(400, 'INVALID_NOTIFY_EMAIL', '通知先メールアドレスの形式が不正です。');
+  }
+
   const activeFlag = typeof isActive === 'boolean' ? (isActive ? 1 : 0) : existing.is_active;
   const nowIso = new Date().toISOString();
 
   await db.withImmediateTransaction(async (tx) => {
-    await tx.run(adminQueries.UPDATE_MUNICIPALITY, [trimmedName, activeFlag, nowIso, trimmedCode]);
+    await tx.run(adminQueries.UPDATE_MUNICIPALITY, [
+      trimmedName,
+      nextEmail,
+      activeFlag,
+      nowIso,
+      trimmedCode,
+    ]);
     await recordAuditLog(
       {
         actorType: 'system_admin',
@@ -103,6 +121,7 @@ async function updateMunicipality({ code, name, isActive, adminUserId }) {
   return {
     code: trimmedCode,
     name: trimmedName,
+    notify_email: nextEmail,
     is_active: Boolean(activeFlag),
     updated_at: nowIso,
   };

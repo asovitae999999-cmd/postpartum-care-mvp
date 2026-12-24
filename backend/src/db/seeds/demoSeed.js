@@ -12,19 +12,22 @@ async function seedDemoData() {
   const adminPassHash = await bcrypt.hash(adminRawPassword, 10);
 
   await withImmediateTransaction(async (tx) => {
-    // 1. 自治体マスタ
+    // 1. 自治体マスタ（notify_emailは自治体窓口の組織通知先・デモダミー値）
     const municipalities = [
-      { code: '43447', name: '南阿蘇村' },
-      { code: '43442', name: '高森町' },
-      { code: '43100', name: '熊本市' },
+      { code: '43447', name: '南阿蘇村', notify_email: 'demo-notify-43447@example.invalid' },
+      { code: '43442', name: '高森町', notify_email: 'demo-notify-43442@example.invalid' },
+      { code: '43100', name: '熊本市', notify_email: '' },
     ];
 
     for (const m of municipalities) {
       await tx.run(
-        `INSERT INTO municipalities (code, name, is_active, created_at, updated_at)
-         VALUES (?, ?, 1, ?, ?)
-         ON CONFLICT(code) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at`,
-        [m.code, m.name, nowIso, nowIso]
+        `INSERT INTO municipalities (code, name, notify_email, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, 1, ?, ?)
+         ON CONFLICT(code) DO UPDATE SET
+           name = excluded.name,
+           notify_email = COALESCE(NULLIF(municipalities.notify_email, ''), excluded.notify_email),
+           updated_at = excluded.updated_at`,
+        [m.code, m.name, m.notify_email || null, nowIso, nowIso]
       );
     }
 

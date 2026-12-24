@@ -27,6 +27,7 @@ const testEnv = {
   CORS_ORIGIN: BASE_URL,
   PUBLIC_RATE_LIMIT_MAX: '500',
   AUTH_RATE_LIMIT_MAX: '500',
+  SMTP_HOST: '',
 };
 
 function cleanupTestDb() {
@@ -250,6 +251,75 @@ async function main() {
         noSecretLeak,
       `muni=${newMuni.status}, user=${issuedUser.status}, revoked=${revokedMe.status}, noLeak=${noSecretLeak}`
     );
+
+    // 7. 仮予約時の自治体向けメール通知（ドライラン記録・ゼロPII確認）
+    const dryRunLogs = (auditRes.data.audit_logs || []).filter(
+      (a) => a.action === 'RESERVATION_NOTIFY_DRY_RUN'
+    );
+    const dryRunMatched = dryRunLogs.some((a) =>
+      String(a.target_id).includes(created2N.data.reservation_code)
+    );
+    const noEmailInAudit = !JSON.stringify(dryRunLogs).includes('@');
+    check(
+      'Notify 仮予約ドライラン記録 (RESERVATION_NOTIFY_DRY_RUN / ゼロPII)',
+      dryRunMatched && noEmailInAudit,
+      `dryRunCount=${dryRunLogs.length}, matched=${dryRunMatched}, noEmailInAudit=${noEmailInAudit}`
+    );
+
+    // 8. 通知失敗時（到達不能SMTP）でも仮予約が201成功＆DBロールバックされないことを検証
+    const failPort = TEST_PORT + 1;
+    const failBaseUrl = `http://127.0.0.1:${failPort}`;
+    const failProc = spawn(process.execPath, ['backend/src/server.js'], {
+      cwd: PROJECT_DIR,
+      env: {
+        ...testEnv,
+        PORT: String(failPort),
+        CORS_ORIGIN: failBaseUrl,
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '1',
+        SMTP_SECURE: 'false',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    try {
+      for (let i = 0; i < 25; i += 1) {
+        try {
+          const h = await fetch(`${failBaseUrl}/api/health`);
+          if (h.status === 200) break;
+        } catch (_e) {
+          // wait
+        }
+        await sleep(200);
+      }
+      const failRes = await fetch(`${failBaseUrl}/api/public/reservations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ref_number: '43447-2026-0001',
+          facility_id: hosp1.facility_id,
+          checkin_date: hosp1.slots[7].slot_date,
+          nights: 1,
+          care_type: 'standard',
+        }),
+      });
+      const failJson = await failRes.json();
+      const afterFailAudit = await req(
+        'GET',
+        '/api/admin/audit-logs?action=RESERVATION_NOTIFY_FAILED&limit=10',
+        { token: adminToken }
+      );
+      const failLogged = (afterFailAudit.data.audit_logs || []).some((a) =>
+        String(a.target_id).includes(failJson.reservation_code)
+      );
+      check(
+        'Notify SMTP失敗時も仮予約201成功 & 失敗監査ログ記録',
+        failRes.status === 201 && Boolean(failJson.reservation_code) && failLogged,
+        `status=${failRes.status}, code=${failJson.reservation_code}, failLogged=${failLogged}`
+      );
+    } finally {
+      failProc.kill('SIGINT');
+      await sleep(200);
+    }
 
     const failed = results.filter((r) => !r.ok);
     console.log(`\nCI Smoke Summary: ${results.length - failed.length}/${results.length} passed.`);

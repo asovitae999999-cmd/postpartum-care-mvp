@@ -79,5 +79,13 @@ module.exports = {
   publicRateLimitMax: Number(process.env.PUBLIC_RATE_LIMIT_MAX || 60),
   authRateLimitWindowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000),
   authRateLimitMax: Number(process.env.AUTH_RATE_LIMIT_MAX || 20),
+  appBaseUrl: (process.env.APP_BASE_URL || 'https://postpartum-care-mvp.onrender.com').replace(/\/$/, ''),
+  notifyDefaultEmail: (process.env.NOTIFY_DEFAULT_EMAIL || '').trim(),
+  smtpHost: (process.env.SMTP_HOST || '').trim(),
+  smtpPort: Number(process.env.SMTP_PORT || 587),
+  smtpSecure: process.env.SMTP_SECURE === 'true' || Number(process.env.SMTP_PORT || 587) === 465,
+  smtpUser: (process.env.SMTP_USER || '').trim(),
+  smtpPass: process.env.SMTP_PASS || '',
+  mailFrom: (process.env.MAIL_FROM || 'no-reply@postpartum-care.local').trim(),
   validateSecurityConfig,
 };

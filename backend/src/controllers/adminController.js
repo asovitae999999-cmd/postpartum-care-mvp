@@ -11,10 +11,11 @@ async function listMunicipalities(_req, res, next) {
 
 async function createMunicipality(req, res, next) {
   try {
-    const { code, name, is_active } = req.body || {};
+    const { code, name, notify_email, is_active } = req.body || {};
     const result = await adminService.createMunicipality({
       code,
       name,
+      notifyEmail: notify_email,
       isActive: is_active !== undefined ? Boolean(is_active) : true,
       adminUserId: req.user.userId,
     });
@@ -27,10 +28,11 @@ async function createMunicipality(req, res, next) {
 async function updateMunicipality(req, res, next) {
   try {
     const { code } = req.params;
-    const { name, is_active } = req.body || {};
+    const { name, notify_email, is_active } = req.body || {};
     const result = await adminService.updateMunicipality({
       code,
       name,
+      notifyEmail: notify_email,
       isActive: is_active,
       adminUserId: req.user.userId,
     });

@@ -3,6 +3,7 @@ const db = require('../db/connection');
 const publicQueries = require('../db/queries/publicQueries');
 const ticketQueries = require('../db/queries/ticketQueries');
 const { recordAuditLog } = require('./auditService');
+const { notifyMunicipalityOfReservation } = require('./notificationService');
 const { AppError } = require('../utils/errors');
 const {
   isValidDateString,
@@ -200,7 +201,7 @@ async function createProvisionalReservation({
   const stayDates = expandStayDates(checkinDate, parsedNights);
   const nowIso = new Date().toISOString();
 
-  return db.withImmediateTransaction(async (tx) => {
+  const createdReservation = await db.withImmediateTransaction(async (tx) => {
     // 1. 整理番号の有効性・残泊数検証
     const refInfo = await loadActiveRef(refNumber, tx);
     if (parsedNights > refInfo.remaining_nights) {
@@ -339,6 +340,15 @@ async function createProvisionalReservation({
       created_at: nowIso,
     };
   });
+
+  // DBコミット成功後に自治体向けゼロPII通知を実行（通知失敗でも仮予約はロールバックしない）
+  try {
+    await notifyMunicipalityOfReservation(createdReservation);
+  } catch (_notifyErr) {
+    // notificationService 内で捕捉済だが二重防御として握りつぶす
+  }
+
+  return createdReservation;
 }
 
 async function getReservationsByRef(refNumber) {

@@ -1,25 +1,25 @@
 module.exports = {
   // 自治体マスタ
   LIST_MUNICIPALITIES: `
-    SELECT code, name, is_active, created_at, updated_at
+    SELECT code, name, notify_email, is_active, created_at, updated_at
     FROM municipalities
     ORDER BY code ASC
   `,
 
   FIND_MUNICIPALITY_BY_CODE: `
-    SELECT code, name, is_active, created_at, updated_at
+    SELECT code, name, notify_email, is_active, created_at, updated_at
     FROM municipalities
     WHERE code = ?
   `,
 
   INSERT_MUNICIPALITY: `
-    INSERT INTO municipalities (code, name, is_active, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO municipalities (code, name, notify_email, is_active, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
   `,
 
   UPDATE_MUNICIPALITY: `
     UPDATE municipalities
-    SET name = ?, is_active = ?, updated_at = ?
+    SET name = ?, notify_email = ?, is_active = ?, updated_at = ?
     WHERE code = ?
   `,
 

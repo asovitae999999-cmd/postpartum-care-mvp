@@ -13,11 +13,12 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 
 -- 1. 自治体マスタ
 CREATE TABLE IF NOT EXISTS municipalities (
-  code        VARCHAR(5) PRIMARY KEY CHECK (code ~ '^\d{5}$'),
-  name        TEXT NOT NULL,
-  is_active   BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  code         VARCHAR(5) PRIMARY KEY CHECK (code ~ '^\d{5}$'),
+  name         TEXT NOT NULL,
+  notify_email TEXT,
+  is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 2. 受入施設マスタ（病院・助産院）
