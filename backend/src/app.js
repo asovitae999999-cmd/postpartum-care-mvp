@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const config = require('./config/env');
+const db = require('./db/connection');
 const authRoutes = require('./routes/authRoutes');
 const publicRoutes = require('./routes/publicRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
@@ -33,11 +34,20 @@ function createApp() {
   );
   app.use(express.json({ limit: '100kb' }));
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
+    let dbSeeded = false;
+    try {
+      const userRow = await db.get('SELECT COUNT(*) AS cnt FROM users');
+      const refRow = await db.get('SELECT COUNT(*) AS cnt FROM reference_numbers');
+      dbSeeded = Number(userRow?.cnt || 0) > 0 && Number(refRow?.cnt || 0) > 0;
+    } catch (_e) {
+      dbSeeded = false;
+    }
     res.json({
       status: 'ok',
       service: 'postpartum-care-mvp',
       zero_pii: true,
+      db_seeded: dbSeeded,
       timestamp: new Date().toISOString(),
     });
   });

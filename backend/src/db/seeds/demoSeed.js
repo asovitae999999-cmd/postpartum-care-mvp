@@ -8,7 +8,8 @@ async function seedDemoData() {
 
   const hospitalPassHash = await bcrypt.hash('HospitalPass123!', 10);
   const muniPassHash = await bcrypt.hash('MuniPass123!', 10);
-  const adminPassHash = await bcrypt.hash(process.env.DEMO_ADMIN_PASSWORD || 'AdminPass123!', 10);
+  const adminRawPassword = (process.env.DEMO_ADMIN_PASSWORD || '').trim() || 'AdminPass123!';
+  const adminPassHash = await bcrypt.hash(adminRawPassword, 10);
 
   await withImmediateTransaction(async (tx) => {
     // 1. 自治体マスタ

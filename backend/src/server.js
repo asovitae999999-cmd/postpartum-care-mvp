@@ -5,13 +5,30 @@ const { seedDemoData } = require('./db/seeds/demoSeed');
 const { createApp } = require('./app');
 
 async function seedIfEmpty() {
-  if (process.env.AUTO_SEED_ON_EMPTY === 'false') {
+  if (String(process.env.AUTO_SEED_ON_EMPTY || '').toLowerCase() === 'false') {
+    console.log('[server] AUTO_SEED_ON_EMPTY=false: skipping automatic demo seed.');
     return;
   }
-  const row = await get('SELECT COUNT(*) AS cnt FROM users');
-  if (!row || Number(row.cnt) === 0) {
+
+  const userRow = await get('SELECT COUNT(*) AS cnt FROM users');
+  const refRow = await get('SELECT COUNT(*) AS cnt FROM reference_numbers');
+  const userCount = Number(userRow ? userRow.cnt : 0);
+  const refCount = Number(refRow ? refRow.cnt : 0);
+
+  if (userCount === 0 || refCount === 0) {
+    console.log(
+      `[server] Empty database detected (users=${userCount}, reference_numbers=${refCount}). Applying demo seed data...`
+    );
     await seedDemoData();
-    console.log('[server] Empty database detected (users=0). Applied demo seed data.');
+    const afterUsers = await get('SELECT COUNT(*) AS cnt FROM users');
+    const afterRefs = await get('SELECT COUNT(*) AS cnt FROM reference_numbers');
+    console.log(
+      `[server] Demo seed completed (users=${afterUsers ? afterUsers.cnt : 0}, reference_numbers=${afterRefs ? afterRefs.cnt : 0}).`
+    );
+  } else {
+    console.log(
+      `[server] Existing database detected (users=${userCount}, reference_numbers=${refCount}). Skipping demo seed.`
+    );
   }
 }
 
@@ -46,4 +63,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startServer };
+module.exports = { startServer, seedIfEmpty };
