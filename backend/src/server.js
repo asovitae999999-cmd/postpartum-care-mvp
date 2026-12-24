@@ -1,11 +1,24 @@
 const config = require('./config/env');
 const { runMigrations } = require('./db/init');
-const { closeDb } = require('./db/connection');
+const { get, closeDb } = require('./db/connection');
+const { seedDemoData } = require('./db/seeds/demoSeed');
 const { createApp } = require('./app');
+
+async function seedIfEmpty() {
+  if (process.env.AUTO_SEED_ON_EMPTY === 'false') {
+    return;
+  }
+  const row = await get('SELECT COUNT(*) AS cnt FROM users');
+  if (!row || Number(row.cnt) === 0) {
+    await seedDemoData();
+    console.log('[server] Empty database detected (users=0). Applied demo seed data.');
+  }
+}
 
 async function startServer() {
   config.validateSecurityConfig();
   await runMigrations();
+  await seedIfEmpty();
 
   const app = createApp();
   const server = app.listen(config.port, () => {
