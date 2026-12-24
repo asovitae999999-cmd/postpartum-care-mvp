@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>病院管理画面 | 宿泊型産後ケア事業（デモ）</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="demo-banner" role="alert">
+    【デモ環境（ダミーデータ／個人情報入力禁止）】本画面には利用者の氏名・住所・連絡先・健康情報等の個人情報を一切入力しないでください。
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a href="index.html" class="brand-title">宿泊型産後ケア 広域空き照会・Web仮予約</a>
+        <span class="brand-sub">病院・助産院向け管理ポータル（role: hospital 専用）</span>
+      </div>
+      <nav class="nav-tabs" aria-label="画面切替">
+        <a href="index.html" class="nav-tab">利用者向け 照会・仮予約</a>
+        <a href="hospital.html" class="nav-tab active">病院管理画面</a>
+        <a href="municipality.html" class="nav-tab">自治体管理画面</a>
+        <a href="admin.html" class="nav-tab">システム管理画面</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="hospitalMessage" class="hidden"></div>
+
+    <!-- ログインカード -->
+    <section id="loginCard" class="card">
+      <div class="card-header">
+        <h1 class="card-title">病院・助産院 専用IDログイン</h1>
+        <span class="muted">自施設の空き枠管理・仮予約確認のみ許可されます</span>
+      </div>
+      <form id="hospitalLoginForm" class="form-row">
+        <div class="form-group">
+          <label for="hospLoginId">ログインID</label>
+          <input type="text" id="hospLoginId" name="login_id" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="hospPassword">パスワード</label>
+          <input type="password" id="hospPassword" name="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary">ログイン</button>
+      </form>
+      <div class="quick-chips">
+        <span class="muted">デモ用ワンクリック入力：</span>
+        <button type="button" class="chip" data-login="hosp_001">hosp_001（阿蘇産科クリニック）</button>
+        <button type="button" class="chip" data-login="hosp_002">hosp_002（南阿蘇助産院）</button>
+        <button type="button" class="chip" data-login="hosp_003">hosp_003（高森マタニティホーム）</button>
+        <button type="button" class="chip" data-login="hosp_004">hosp_004（熊本広域母子ケアセンター）</button>
+      </div>
+    </section>
+
+    <!-- ログイン後ダッシュボード -->
+    <div id="hospitalDashboard" class="hidden">
+      <div class="user-bar">
+        <div>
+          <strong id="loggedInFacilityName"></strong>
+          <span class="muted" id="loggedInHospitalMeta"></span>
+        </div>
+        <div class="action-group">
+          <button type="button" class="btn btn-secondary btn-sm" id="testCrossFacilityBtn">他施設アクセス検証（403確認）</button>
+          <button type="button" class="btn btn-danger btn-sm" id="hospitalLogoutBtn">ログアウト</button>
+        </div>
+      </div>
+
+      <!-- 自施設の空き枠カレンダー更新 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. 自施設の空き枠カレンダー更新（14日間）</h2>
+          <div class="action-group">
+            <button type="button" class="btn btn-secondary btn-sm" id="reloadSlotsBtn">再読込</button>
+            <button type="button" class="btn btn-primary btn-sm" id="saveSlotsBtn">空き枠を一括保存</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:0;">
+          各日の総受入枠数（total_slots）を入力して保存してください。予約済枠数未満への減少はできません。
+        </p>
+        <div class="table-wrap" id="hospitalSlotsWrap"></div>
+      </section>
+
+      <!-- 自施設宛ての仮予約・予約一覧 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. 自施設宛ての仮予約・予約一覧</h2>
+          <div class="action-group">
+            <select id="hospStatusFilter" style="width:auto; padding:6px 10px;">
+              <option value="">すべてのステータス</option>
+              <option value="provisional">仮予約のみ</option>
+              <option value="confirmed">本予約確定のみ</option>
+              <option value="completed">利用完了のみ</option>
+              <option value="cancelled">キャンセルのみ</option>
+              <option value="rejected">受入不可のみ</option>
+            </select>
+            <button type="button" class="btn btn-secondary btn-sm" id="reloadHospResBtn">再読込</button>
+          </div>
+        </div>
+        <div class="table-wrap" id="hospitalReservationsWrap"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/hospital.js"></script>
+</body>
+</html>

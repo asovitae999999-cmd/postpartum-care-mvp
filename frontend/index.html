@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>広域空き状況照会・Web仮予約 | 宿泊型産後ケア事業（デモ）</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="demo-banner" role="alert">
+    【デモ環境（ダミーデータ／個人情報入力禁止）】本画面には氏名・住所・電話番号・メールアドレス・健康情報等の個人情報を一切入力しないでください。
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <a href="index.html" class="brand-title">宿泊型産後ケア 広域空き照会・Web仮予約</a>
+        <span class="brand-sub">整理番号方式・ゼロPII対応 デモ／MVP</span>
+      </div>
+      <nav class="nav-tabs" aria-label="画面切替">
+        <a href="index.html" class="nav-tab active">利用者向け 照会・仮予約</a>
+        <a href="hospital.html" class="nav-tab">病院管理画面</a>
+        <a href="municipality.html" class="nav-tab">自治体管理画面</a>
+        <a href="admin.html" class="nav-tab">システム管理画面</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 整理番号入力カード -->
+    <section class="card">
+      <div class="card-header">
+        <h1 class="card-title">1. 整理番号で広域空き状況を照会</h1>
+        <span class="muted">先頭5桁の自治体コードから契約施設を自動抽出します</span>
+      </div>
+
+      <form id="refLookupForm" class="form-row">
+        <div class="form-group" style="flex: 1; min-width: 240px;">
+          <label for="refNumberInput">整理番号（例：43447-2026-0001）</label>
+          <input
+            type="text"
+            id="refNumberInput"
+            name="ref_number"
+            placeholder="MMMMM-YYYY-NNNN"
+            pattern="\d{5}-\d{4}-\d{4}"
+            autocomplete="off"
+            required
+          />
+        </div>
+        <button type="submit" class="btn btn-primary" id="lookupBtn">空き状況を照会する</button>
+      </form>
+
+      <div class="quick-chips">
+        <span class="muted">デモ用クイック入力：</span>
+        <button type="button" class="chip" data-ref="43447-2026-0001">43447-2026-0001（南阿蘇村・有効）</button>
+        <button type="button" class="chip" data-ref="43447-2026-0002">43447-2026-0002（南阿蘇村・利用中）</button>
+        <button type="button" class="chip" data-ref="43442-2026-0001">43442-2026-0001（高森町・有効）</button>
+        <button type="button" class="chip chip-warn" data-ref="43447-2026-0003">43447-2026-0003（期限切れ）</button>
+        <button type="button" class="chip chip-warn" data-ref="43447-2026-0004">43447-2026-0004（停止中）</button>
+        <button type="button" class="chip chip-warn" data-ref="43442-2026-0002">43442-2026-0002（上限到達）</button>
+      </div>
+    </section>
+
+    <!-- エラー・完了メッセージ領域 -->
+    <div id="globalMessage" class="hidden"></div>
+    <div id="receiptBanner" class="receipt-box hidden" role="status">
+      <div>Web仮予約を受け付けました（ゼロPII登録完了）</div>
+      <div class="receipt-code" id="receiptCodeText"></div>
+      <div class="muted" id="receiptDetailText"></div>
+    </div>
+
+    <!-- 照会結果セクション -->
+    <div id="inquiryResultSection" class="hidden">
+      <!-- 整理番号サマリ -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">整理番号ステータス</h2>
+          <span id="refStatusBadge"></span>
+        </div>
+        <div class="kpi-grid" id="refKpiGrid"></div>
+      </section>
+
+      <!-- 契約施設の広域空き状況カレンダー -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. 契約施設の広域空き状況カレンダー（14日間）</h2>
+          <span class="muted">○：空き2枠以上 ／ △：残り1枠 ／ ×：満床（空きセルをクリックすると申込フォームに反映されます）</span>
+        </div>
+        <div class="table-wrap" id="availabilityCalendarWrap"></div>
+      </section>
+
+      <!-- 連泊対応 Web仮予約申込フォーム（ゼロPII） -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">3. Web仮予約申込（連泊対応・個人情報入力不要）</h2>
+        </div>
+        <div class="zero-pii-note">
+          ゼロPII設計のため、氏名・住所・電話番号・メールアドレス・健康情報などの入力欄はありません。整理番号のみで仮予約を確定します。
+        </div>
+        <form id="reservationForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="resFacilitySelect">受入施設（契約施設のみ表示）</label>
+              <select id="resFacilitySelect" name="facility_id" required></select>
+            </div>
+            <div class="form-group">
+              <label for="resCheckinDate">チェックイン日</label>
+              <input type="date" id="resCheckinDate" name="checkin_date" required />
+            </div>
+            <div class="form-group">
+              <label for="resNights">宿泊数（連泊可）</label>
+              <select id="resNights" name="nights" required>
+                <option value="1">1泊2日</option>
+                <option value="2">2泊3日</option>
+                <option value="3">3泊4日</option>
+                <option value="4">4泊5日</option>
+                <option value="5">5泊6日</option>
+                <option value="6">6泊7日</option>
+                <option value="7">7泊8日</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="resCareType">ケア希望区分（定型選択）</label>
+              <select id="resCareType" name="care_type" required>
+                <option value="standard">標準宿泊ケア</option>
+                <option value="breastfeeding_support">授乳・育児相談重視</option>
+                <option value="rest_focus">休養重視</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top: 16px;">
+            <button type="submit" class="btn btn-primary" id="submitReservationBtn">この内容でWeb仮予約を申し込む</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 自身の予約状況一覧 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">4. この整理番号の予約状況</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="refreshMyResBtn">再読込</button>
+        </div>
+        <div class="table-wrap" id="myReservationsWrap"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/public.js"></script>
+</body>
+</html>

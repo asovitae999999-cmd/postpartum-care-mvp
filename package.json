@@ -1,0 +1,22 @@
+{
+  "name": "postpartum-care-mvp",
+  "version": "0.1.0",
+  "description": "宿泊型産後ケア事業 広域空き状況照会・Web仮予約システム（デモ／MVP）",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "dev": "node --watch backend/src/server.js",
+    "db:init": "node backend/src/db/init.js",
+    "db:seed": "node backend/src/db/seed.js"
+  },
+  "private": true,
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "sqlite3": "^5.1.7"
+  }
+}

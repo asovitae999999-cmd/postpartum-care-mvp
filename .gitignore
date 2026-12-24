@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Environment variables (テンプレート .env.example のみ追跡許可)
+.env
+.env.*
+!.env.example
+
+# Secrets / Keys
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# SQLite / Database files
+*.sqlite
+*.sqlite*
+*.db
+*.db-*
+backend/data/*.sqlite
+backend/data/*.sqlite-wal
+backend/data/*.sqlite-shm
+backend/data/*.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
