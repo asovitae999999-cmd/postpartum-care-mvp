@@ -121,6 +121,7 @@
         <tr>
           <th>自治体コード</th>
           <th>自治体名</th>
+          <th>通知先メール</th>
           <th>状態</th>
           <th>操作</th>
         </tr>
@@ -134,10 +135,12 @@
       html += `<tr>
         <td><strong>${escapeHtml(m.code)}</strong></td>
         <td>${escapeHtml(m.name)}</td>
+        <td class="muted">${escapeHtml(m.notify_email || '未設定')}</td>
         <td>${badge}</td>
         <td>
           <div class="action-group">
             <button type="button" class="btn btn-secondary btn-sm edit-muni-btn" data-code="${escapeHtml(m.code)}" data-name="${escapeHtml(m.name)}">名称編集</button>
+            <button type="button" class="btn btn-secondary btn-sm edit-muni-email-btn" data-code="${escapeHtml(m.code)}" data-name="${escapeHtml(m.name)}" data-email="${escapeHtml(m.notify_email || '')}">通知メール</button>
             <button type="button" class="btn ${m.is_active ? 'btn-danger' : 'btn-primary'} btn-sm toggle-muni-btn" data-code="${escapeHtml(m.code)}" data-next="${m.is_active ? 'false' : 'true'}">${m.is_active ? '無効化' : '有効化'}</button>
           </div>
         </td>
@@ -146,6 +149,28 @@
 
     html += '</tbody></table>';
     adminMunicipalitiesWrap.innerHTML = html;
+
+    adminMunicipalitiesWrap.querySelectorAll('.edit-muni-email-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextEmail = window.prompt(
+          `自治体（${btn.dataset.code}）の通知先メールアドレス（カンマ区切り可・空欄で解除）：`,
+          btn.dataset.email
+        );
+        if (nextEmail === null) return;
+        try {
+          clearMessage();
+          await apiRequest(`/admin/municipalities/${encodeURIComponent(btn.dataset.code)}`, {
+            method: 'PUT',
+            token: currentToken,
+            body: { name: btn.dataset.name, notify_email: nextEmail.trim() },
+          });
+          showMessage('success', `自治体（${btn.dataset.code}）の通知先メールを更新しました。`);
+          await Promise.all([loadMunicipalities(), loadAuditLogs()]);
+        } catch (err) {
+          showMessage('error', `【更新失敗（${err.status || 'ERR'}）】${err.message}`);
+        }
+      });
+    });
 
     adminMunicipalitiesWrap.querySelectorAll('.edit-muni-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -204,6 +229,7 @@
           <th>施設名</th>
           <th>所在自治体 / エリア</th>
           <th>デフォルト枠</th>
+          <th>通知先メール</th>
           <th>状態</th>
           <th>操作</th>
         </tr>
@@ -220,10 +246,12 @@
         <td>${escapeHtml(f.name)}</td>
         <td>${escapeHtml(f.municipality_name || f.municipality_code)} / ${escapeHtml(f.area_label)}</td>
         <td>${escapeHtml(f.default_capacity)}</td>
+        <td class="muted">${escapeHtml(f.notify_email || '未設定')}</td>
         <td>${badge}</td>
         <td>
           <div class="action-group">
             <button type="button" class="btn btn-secondary btn-sm edit-fac-btn" data-id="${escapeHtml(f.id)}" data-name="${escapeHtml(f.name)}" data-cap="${escapeHtml(f.default_capacity)}">編集</button>
+            <button type="button" class="btn btn-secondary btn-sm edit-fac-email-btn" data-id="${escapeHtml(f.id)}" data-email="${escapeHtml(f.notify_email || '')}">通知メール</button>
             <button type="button" class="btn ${f.is_active ? 'btn-danger' : 'btn-primary'} btn-sm toggle-fac-btn" data-id="${escapeHtml(f.id)}" data-next="${f.is_active ? 'false' : 'true'}">${f.is_active ? '無効化' : '有効化'}</button>
           </div>
         </td>
@@ -232,6 +260,28 @@
 
     html += '</tbody></table>';
     adminFacilitiesWrap.innerHTML = html;
+
+    adminFacilitiesWrap.querySelectorAll('.edit-fac-email-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextEmail = window.prompt(
+          `施設ID ${btn.dataset.id} の通知先メールアドレス（カンマ区切り可・空欄で解除）：`,
+          btn.dataset.email
+        );
+        if (nextEmail === null) return;
+        try {
+          clearMessage();
+          await apiRequest(`/admin/facilities/${btn.dataset.id}`, {
+            method: 'PUT',
+            token: currentToken,
+            body: { notify_email: nextEmail.trim() },
+          });
+          showMessage('success', `施設ID ${btn.dataset.id} の通知先メールを更新しました。`);
+          await Promise.all([loadFacilities(), loadAuditLogs()]);
+        } catch (err) {
+          showMessage('error', `【施設通知先更新失敗（${err.status || 'ERR'}）】${err.message}`);
+        }
+      });
+    });
 
     adminFacilitiesWrap.querySelectorAll('.edit-fac-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {

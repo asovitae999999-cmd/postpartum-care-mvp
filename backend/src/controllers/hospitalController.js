@@ -59,9 +59,36 @@ async function updateReservationStatus(req, res, next) {
   }
 }
 
+async function getNotificationSettings(req, res, next) {
+  try {
+    const facilityId = Number(req.params.facilityId);
+    const result = await hospitalService.getNotificationSettings(facilityId);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateNotificationSettings(req, res, next) {
+  try {
+    const facilityId = Number(req.params.facilityId);
+    const { notify_email } = req.body || {};
+    const result = await hospitalService.updateNotificationSettings({
+      facilityId,
+      notifyEmail: notify_email,
+      userId: req.user.userId,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getSlots,
   updateSlots,
   getReservations,
   updateReservationStatus,
+  getNotificationSettings,
+  updateNotificationSettings,
 };

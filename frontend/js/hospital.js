@@ -22,6 +22,8 @@
   const loggedInHospitalMeta = document.getElementById('loggedInHospitalMeta');
   const hospitalLogoutBtn = document.getElementById('hospitalLogoutBtn');
   const testCrossFacilityBtn = document.getElementById('testCrossFacilityBtn');
+  const hospNotifyForm = document.getElementById('hospNotifyForm');
+  const hospNotifyEmailInput = document.getElementById('hospNotifyEmailInput');
   const hospitalSlotsWrap = document.getElementById('hospitalSlotsWrap');
   const reloadSlotsBtn = document.getElementById('reloadSlotsBtn');
   const saveSlotsBtn = document.getElementById('saveSlotsBtn');
@@ -48,6 +50,7 @@
     currentUser = null;
     loggedInFacilityName.textContent = '';
     loggedInHospitalMeta.textContent = '';
+    hospNotifyEmailInput.value = '';
     hospitalSlotsWrap.innerHTML = '';
     hospitalReservationsWrap.innerHTML = '';
     hospStatusFilter.value = '';
@@ -211,6 +214,15 @@
     });
   }
 
+  async function loadNotificationSettings() {
+    if (!currentToken || !currentUser) return;
+    const data = await apiRequest(
+      `/hospital/facilities/${currentUser.facility_id}/notification-settings`,
+      { token: currentToken }
+    );
+    hospNotifyEmailInput.value = data.notify_email || '';
+  }
+
   async function enterDashboard(token, user) {
     currentToken = token;
     currentUser = user;
@@ -218,7 +230,7 @@
     loggedInHospitalMeta.textContent = `ログインID: ${user.login_id} ／ facility_id: ${user.facility_id}`;
     loginCard.classList.add('hidden');
     hospitalDashboard.classList.remove('hidden');
-    await Promise.all([loadSlots(), loadReservations()]);
+    await Promise.all([loadNotificationSettings(), loadSlots(), loadReservations()]);
   }
 
   hospitalLoginForm.addEventListener('submit', async (e) => {
@@ -276,6 +288,31 @@
   });
 
   reloadSlotsBtn.addEventListener('click', () => loadSlots().catch((e) => showMessage('error', e.message)));
+
+  hospNotifyForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentToken || !currentUser) return;
+    clearMessage();
+    try {
+      const result = await apiRequest(
+        `/hospital/facilities/${currentUser.facility_id}/notification-settings`,
+        {
+          method: 'PUT',
+          token: currentToken,
+          body: { notify_email: hospNotifyEmailInput.value.trim() },
+        }
+      );
+      hospNotifyEmailInput.value = result.notify_email || '';
+      showMessage(
+        'success',
+        result.notify_email
+          ? `自施設の通知先メールアドレスを保存しました（${result.notify_email}）。`
+          : '自施設の通知先メールアドレスを解除しました。'
+      );
+    } catch (err) {
+      showMessage('error', `【通知先保存失敗（${err.status || 'ERR'}）】${err.message}`);
+    }
+  });
   reloadHospResBtn.addEventListener('click', () => loadReservations().catch((e) => showMessage('error', e.message)));
   hospStatusFilter.addEventListener('change', () => loadReservations().catch((e) => showMessage('error', e.message)));
 

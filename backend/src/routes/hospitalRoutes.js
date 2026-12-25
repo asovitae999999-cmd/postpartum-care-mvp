@@ -18,5 +18,15 @@ router.patch(
   requireHospitalAccess,
   hospitalController.updateReservationStatus
 );
+router.get(
+  '/facilities/:facilityId/notification-settings',
+  requireHospitalAccess,
+  hospitalController.getNotificationSettings
+);
+router.put(
+  '/facilities/:facilityId/notification-settings',
+  requireHospitalAccess,
+  hospitalController.updateNotificationSettings
+);
 
 module.exports = router;

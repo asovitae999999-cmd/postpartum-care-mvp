@@ -39,6 +39,7 @@ module.exports = {
       m.name AS municipality_name,
       f.area_label,
       f.default_capacity,
+      f.notify_email,
       f.is_active,
       f.created_at,
       f.updated_at
@@ -56,6 +57,7 @@ module.exports = {
       m.name AS municipality_name,
       f.area_label,
       f.default_capacity,
+      f.notify_email,
       f.is_active,
       f.created_at,
       f.updated_at
@@ -77,10 +79,11 @@ module.exports = {
       municipality_code,
       area_label,
       default_capacity,
+      notify_email,
       is_active,
       created_at,
       updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `,
 
   UPDATE_FACILITY: `
@@ -90,6 +93,7 @@ module.exports = {
         municipality_code = ?,
         area_label = ?,
         default_capacity = ?,
+        notify_email = ?,
         is_active = ?,
         updated_at = ?
     WHERE id = ?

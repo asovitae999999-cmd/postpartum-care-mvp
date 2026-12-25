@@ -68,6 +68,27 @@
         </div>
       </div>
 
+      <!-- 0. 自施設の通知先メールアドレス設定 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">通知先メールアドレス設定（新規仮予約の自動通知）</h2>
+          <span class="muted">ゼロPII（整理番号・施設・希望日・管理画面URLのみ通知）／複数宛先はカンマ区切り</span>
+        </div>
+        <form id="hospNotifyForm" class="form-row">
+          <div class="form-group" style="flex: 1; min-width: 280px;">
+            <label for="hospNotifyEmailInput">自施設の通知先メールアドレス（病院・助産院窓口用）</label>
+            <input
+              type="text"
+              id="hospNotifyEmailInput"
+              name="notify_email"
+              placeholder="例: hosp-desk@example.jp, nurse@example.jp（空欄で解除）"
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" id="saveHospNotifyBtn">通知先を保存</button>
+        </form>
+      </section>
+
       <!-- 自施設の空き枠カレンダー更新 -->
       <section class="card">
         <div class="card-header">

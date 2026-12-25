@@ -51,5 +51,15 @@ router.get(
   requireMunicipalityAccess,
   municipalityController.getSummary
 );
+router.get(
+  '/:municipalityCode/notification-settings',
+  requireMunicipalityAccess,
+  municipalityController.getNotificationSettings
+);
+router.put(
+  '/:municipalityCode/notification-settings',
+  requireMunicipalityAccess,
+  municipalityController.updateNotificationSettings
+);
 
 module.exports = router;

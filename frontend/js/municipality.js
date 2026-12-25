@@ -21,6 +21,8 @@
   const loggedInMuniMeta = document.getElementById('loggedInMuniMeta');
   const muniLogoutBtn = document.getElementById('muniLogoutBtn');
   const testCrossMuniBtn = document.getElementById('testCrossMuniBtn');
+  const muniNotifyForm = document.getElementById('muniNotifyForm');
+  const muniNotifyEmailInput = document.getElementById('muniNotifyEmailInput');
   const reloadContractsBtn = document.getElementById('reloadContractsBtn');
   const contractsWrap = document.getElementById('contractsWrap');
   const muniStatusFilter = document.getElementById('muniStatusFilter');
@@ -54,6 +56,7 @@
     currentUser = null;
     loggedInMuniName.textContent = '';
     loggedInMuniMeta.textContent = '';
+    muniNotifyEmailInput.value = '';
     contractsWrap.innerHTML = '';
     muniReservationsWrap.innerHTML = '';
     muniSummaryWrap.innerHTML = '';
@@ -334,6 +337,15 @@
     });
   }
 
+  async function loadNotificationSettings() {
+    if (!currentToken || !currentUser) return;
+    const code = currentUser.municipality_code;
+    const data = await apiRequest(`/municipality/${code}/notification-settings`, {
+      token: currentToken,
+    });
+    muniNotifyEmailInput.value = data.notify_email || '';
+  }
+
   async function enterDashboard(token, user) {
     currentToken = token;
     currentUser = user;
@@ -342,6 +354,7 @@
     muniLoginCard.classList.add('hidden');
     muniDashboard.classList.remove('hidden');
     await Promise.all([
+      loadNotificationSettings(),
       loadContracts(),
       loadReservations(),
       loadSummary(),
@@ -384,6 +397,29 @@
   reloadContractsBtn.addEventListener('click', () =>
     loadContracts().catch((e) => showMessage('error', e.message))
   );
+
+  muniNotifyForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentToken || !currentUser) return;
+    clearMessage();
+    try {
+      const code = currentUser.municipality_code;
+      const result = await apiRequest(`/municipality/${code}/notification-settings`, {
+        method: 'PUT',
+        token: currentToken,
+        body: { notify_email: muniNotifyEmailInput.value.trim() },
+      });
+      muniNotifyEmailInput.value = result.notify_email || '';
+      showMessage(
+        'success',
+        result.notify_email
+          ? `通知先メールアドレスを保存しました（${result.notify_email}）。`
+          : '通知先メールアドレスを解除しました。'
+      );
+    } catch (err) {
+      showMessage('error', `【通知先保存失敗（${err.status || 'ERR'}）】${err.message}`);
+    }
+  });
   reloadMuniResBtn.addEventListener('click', () =>
     Promise.all([loadReservations(), loadSummary()]).catch((e) => showMessage('error', e.message))
   );

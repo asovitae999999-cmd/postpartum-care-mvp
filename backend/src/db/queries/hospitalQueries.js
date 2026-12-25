@@ -88,4 +88,16 @@ module.exports = {
         updated_at = ?
     WHERE facility_id = ? AND slot_date = ?
   `,
+
+  FIND_FACILITY_NOTIFICATION: `
+    SELECT id, facility_code, name, notify_email, updated_at
+    FROM facilities
+    WHERE id = ?
+  `,
+
+  UPDATE_FACILITY_NOTIFY_EMAIL: `
+    UPDATE facilities
+    SET notify_email = ?, updated_at = ?
+    WHERE id = ?
+  `,
 };

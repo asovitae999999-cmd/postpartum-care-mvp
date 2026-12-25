@@ -3,6 +3,7 @@ const municipalityQueries = require('../db/queries/municipalityQueries');
 const { recordAuditLog } = require('./auditService');
 const { AppError } = require('../utils/errors');
 const { isValidDateString } = require('../utils/date');
+const { parseAndValidateEmailList } = require('../utils/email');
 
 async function getContracts(municipalityCode) {
   const rows = await db.all(municipalityQueries.FIND_CONTRACTS_BY_MUNICIPALITY, [municipalityCode]);
@@ -239,6 +240,54 @@ async function getSummary(municipalityCode) {
   };
 }
 
+async function getNotificationSettings(municipalityCode) {
+  const row = await db.get(municipalityQueries.FIND_MUNICIPALITY_NOTIFICATION, [municipalityCode]);
+  if (!row) {
+    throw new AppError(404, 'MUNICIPALITY_NOT_FOUND', '自治体情報が見つかりません。');
+  }
+  return {
+    municipality_code: row.code,
+    municipality_name: row.name,
+    notify_email: row.notify_email || '',
+    updated_at: row.updated_at,
+  };
+}
+
+async function updateNotificationSettings({ municipalityCode, notifyEmail, userId }) {
+  const normalized = parseAndValidateEmailList(notifyEmail);
+  const nowIso = new Date().toISOString();
+
+  await db.withImmediateTransaction(async (tx) => {
+    const existing = await tx.get(municipalityQueries.FIND_MUNICIPALITY_NOTIFICATION, [
+      municipalityCode,
+    ]);
+    if (!existing) {
+      throw new AppError(404, 'MUNICIPALITY_NOT_FOUND', '自治体情報が見つかりません。');
+    }
+    await tx.run(municipalityQueries.UPDATE_MUNICIPALITY_NOTIFY_EMAIL, [
+      normalized,
+      nowIso,
+      municipalityCode,
+    ]);
+    await recordAuditLog(
+      {
+        actorType: 'municipality',
+        actorId: userId,
+        action: 'UPDATE_MUNICIPALITY_NOTIFY_EMAIL',
+        targetType: 'municipality',
+        targetId: municipalityCode,
+      },
+      tx
+    );
+  });
+
+  return {
+    municipality_code: municipalityCode,
+    notify_email: normalized || '',
+    updated_at: nowIso,
+  };
+}
+
 module.exports = {
   getContracts,
   upsertContract,
@@ -247,4 +296,6 @@ module.exports = {
   getReservations,
   buildReservationsCsv,
   getSummary,
+  getNotificationSettings,
+  updateNotificationSettings,
 };

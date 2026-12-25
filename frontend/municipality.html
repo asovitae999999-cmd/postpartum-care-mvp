@@ -66,6 +66,27 @@
         </div>
       </div>
 
+      <!-- 0. 通知先メールアドレス設定 -->
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">通知先メールアドレス設定（新規仮予約の自動通知）</h2>
+          <span class="muted">ゼロPII（整理番号・施設・希望日・管理画面URLのみ通知）／複数宛先はカンマ区切り</span>
+        </div>
+        <form id="muniNotifyForm" class="form-row">
+          <div class="form-group" style="flex: 1; min-width: 280px;">
+            <label for="muniNotifyEmailInput">自自治体の通知先メールアドレス（組織窓口用）</label>
+            <input
+              type="text"
+              id="muniNotifyEmailInput"
+              name="notify_email"
+              placeholder="例: desk1@example.lg.jp, desk2@example.lg.jp（空欄で解除）"
+              autocomplete="off"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" id="saveMuniNotifyBtn">通知先を保存</button>
+        </form>
+      </section>
+
       <!-- 1. 契約施設 ON/OFF 切替 -->
       <section class="card">
         <div class="card-header">

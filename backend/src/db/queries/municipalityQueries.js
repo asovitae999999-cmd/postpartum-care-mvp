@@ -133,4 +133,16 @@ module.exports = {
     GROUP BY SUBSTR(r.checkin_date, 1, 7)
     ORDER BY year_month DESC
   `,
+
+  FIND_MUNICIPALITY_NOTIFICATION: `
+    SELECT code, name, notify_email, updated_at
+    FROM municipalities
+    WHERE code = ?
+  `,
+
+  UPDATE_MUNICIPALITY_NOTIFY_EMAIL: `
+    UPDATE municipalities
+    SET notify_email = ?, updated_at = ?
+    WHERE code = ?
+  `,
 };

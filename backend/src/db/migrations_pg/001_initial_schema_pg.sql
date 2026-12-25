@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS facilities (
   municipality_code VARCHAR(5) NOT NULL REFERENCES municipalities (code),
   area_label        TEXT NOT NULL,
   default_capacity  INTEGER NOT NULL DEFAULT 1 CHECK (default_capacity >= 0),
+  notify_email      TEXT,
   is_active         BOOLEAN NOT NULL DEFAULT TRUE,
   created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()

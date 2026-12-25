@@ -3,7 +3,7 @@ const db = require('../db/connection');
 const publicQueries = require('../db/queries/publicQueries');
 const ticketQueries = require('../db/queries/ticketQueries');
 const { recordAuditLog } = require('./auditService');
-const { notifyMunicipalityOfReservation } = require('./notificationService');
+const { notifyOnProvisionalReservation } = require('./notificationService');
 const { AppError } = require('../utils/errors');
 const {
   isValidDateString,
@@ -341,9 +341,9 @@ async function createProvisionalReservation({
     };
   });
 
-  // DBコミット成功後に自治体向けゼロPII通知を実行（通知失敗でも仮予約はロールバックしない）
+  // DBコミット成功後に関係自治体および予約対象病院へゼロPII同時通知（通知失敗でも仮予約はロールバックしない）
   try {
-    await notifyMunicipalityOfReservation(createdReservation);
+    await notifyOnProvisionalReservation(createdReservation);
   } catch (_notifyErr) {
     // notificationService 内で捕捉済だが二重防御として握りつぶす
   }

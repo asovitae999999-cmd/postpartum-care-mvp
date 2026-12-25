@@ -252,21 +252,54 @@ async function main() {
       `muni=${newMuni.status}, user=${issuedUser.status}, revoked=${revokedMe.status}, noLeak=${noSecretLeak}`
     );
 
-    // 7. 仮予約時の自治体向けメール通知（ドライラン記録・ゼロPII確認）
-    const dryRunLogs = (auditRes.data.audit_logs || []).filter(
-      (a) => a.action === 'RESERVATION_NOTIFY_DRY_RUN'
-    );
-    const dryRunMatched = dryRunLogs.some((a) =>
-      String(a.target_id).includes(created2N.data.reservation_code)
-    );
-    const noEmailInAudit = !JSON.stringify(dryRunLogs).includes('@');
+    // 7. 通知先メールアドレス設定API（複数宛先カンマ区切り & 自治体/病院 RBAC 403）
+    const muniNotifyUpd = await req('PUT', '/api/municipality/43447/notification-settings', {
+      token: muniToken,
+      body: { notify_email: 'desk1@example.invalid, desk2@example.invalid' },
+    });
+    const muniNotifyCross = await req('PUT', '/api/municipality/43442/notification-settings', {
+      token: muniToken,
+      body: { notify_email: 'hijack@example.invalid' },
+    });
+    const hospNotifyUpd = await req('PUT', '/api/hospital/facilities/1/notification-settings', {
+      token: hospToken,
+      body: { notify_email: 'hosp1-a@example.invalid, hosp1-b@example.invalid' },
+    });
+    const hospNotifyCross = await req('GET', '/api/hospital/facilities/2/notification-settings', {
+      token: hospToken,
+    });
     check(
-      'Notify 仮予約ドライラン記録 (RESERVATION_NOTIFY_DRY_RUN / ゼロPII)',
-      dryRunMatched && noEmailInAudit,
-      `dryRunCount=${dryRunLogs.length}, matched=${dryRunMatched}, noEmailInAudit=${noEmailInAudit}`
+      'Notify 設定API（自組織複数宛先200 / 他自治体403 / 他施設403）',
+      muniNotifyUpd.status === 200 &&
+        muniNotifyUpd.data.notify_email === 'desk1@example.invalid, desk2@example.invalid' &&
+        muniNotifyCross.status === 403 &&
+        hospNotifyUpd.status === 200 &&
+        hospNotifyUpd.data.notify_email === 'hosp1-a@example.invalid, hosp1-b@example.invalid' &&
+        hospNotifyCross.status === 403,
+      `muniUpd=${muniNotifyUpd.status}, muniCross=${muniNotifyCross.status}, hospUpd=${hospNotifyUpd.status}, hospCross=${hospNotifyCross.status}`
     );
 
-    // 8. 通知失敗時（到達不能SMTP）でも仮予約が201成功＆DBロールバックされないことを検証
+    // 8. 仮予約時の自治体＋病院同時メール通知（ドライラン記録・ゼロPII確認）
+    const muniDryLogs = (auditRes.data.audit_logs || []).filter(
+      (a) => a.action === 'RESERVATION_NOTIFY_DRY_RUN'
+    );
+    const hospDryLogs = (auditRes.data.audit_logs || []).filter(
+      (a) => a.action === 'HOSPITAL_NOTIFY_DRY_RUN'
+    );
+    const muniDryMatched = muniDryLogs.some((a) =>
+      String(a.target_id).includes(created2N.data.reservation_code)
+    );
+    const hospDryMatched = hospDryLogs.some((a) =>
+      String(a.target_id).includes(created2N.data.reservation_code)
+    );
+    const noEmailInAudit = !JSON.stringify([...muniDryLogs, ...hospDryLogs]).includes('@');
+    check(
+      'Notify 自治体＋病院 同時ドライラン記録 (ゼロPII)',
+      muniDryMatched && hospDryMatched && noEmailInAudit,
+      `muniDry=${muniDryMatched}, hospDry=${hospDryMatched}, noEmailInAudit=${noEmailInAudit}`
+    );
+
+    // 9. 通知失敗時（到達不能SMTP）でも仮予約が201成功＆自治体・病院双方の失敗監査ログ記録
     const failPort = TEST_PORT + 1;
     const failBaseUrl = `http://127.0.0.1:${failPort}`;
     const failProc = spawn(process.execPath, ['backend/src/server.js'], {
@@ -303,18 +336,26 @@ async function main() {
         }),
       });
       const failJson = await failRes.json();
-      const afterFailAudit = await req(
-        'GET',
-        '/api/admin/audit-logs?action=RESERVATION_NOTIFY_FAILED&limit=10',
-        { token: adminToken }
+      const afterFailAudit = await req('GET', '/api/admin/audit-logs?limit=20', {
+        token: adminToken,
+      });
+      const muniFailLogged = (afterFailAudit.data.audit_logs || []).some(
+        (a) =>
+          a.action === 'RESERVATION_NOTIFY_FAILED' &&
+          String(a.target_id).includes(failJson.reservation_code)
       );
-      const failLogged = (afterFailAudit.data.audit_logs || []).some((a) =>
-        String(a.target_id).includes(failJson.reservation_code)
+      const hospFailLogged = (afterFailAudit.data.audit_logs || []).some(
+        (a) =>
+          a.action === 'HOSPITAL_NOTIFY_FAILED' &&
+          String(a.target_id).includes(failJson.reservation_code)
       );
       check(
-        'Notify SMTP失敗時も仮予約201成功 & 失敗監査ログ記録',
-        failRes.status === 201 && Boolean(failJson.reservation_code) && failLogged,
-        `status=${failRes.status}, code=${failJson.reservation_code}, failLogged=${failLogged}`
+        'Notify SMTP失敗時も仮予約201成功 & 自治体・病院失敗ログ記録',
+        failRes.status === 201 &&
+          Boolean(failJson.reservation_code) &&
+          muniFailLogged &&
+          hospFailLogged,
+        `status=${failRes.status}, muniFail=${muniFailLogged}, hospFail=${hospFailLogged}`
       );
     } finally {
       failProc.kill('SIGINT');

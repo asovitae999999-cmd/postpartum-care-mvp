@@ -31,7 +31,7 @@ async function seedDemoData() {
       );
     }
 
-    // 2. 受入施設マスタ（病院・助産院）
+    // 2. 受入施設マスタ（病院・助産院：notify_emailは施設窓口の組織通知先・デモダミー値）
     const facilities = [
       {
         facility_code: 'HOSP-001',
@@ -39,6 +39,7 @@ async function seedDemoData() {
         municipality_code: '43447',
         area_label: '阿蘇エリア',
         default_capacity: 3,
+        notify_email: 'demo-notify-hosp001@example.invalid',
       },
       {
         facility_code: 'HOSP-002',
@@ -46,6 +47,7 @@ async function seedDemoData() {
         municipality_code: '43447',
         area_label: '南阿蘇エリア',
         default_capacity: 2,
+        notify_email: 'demo-notify-hosp002@example.invalid',
       },
       {
         facility_code: 'HOSP-003',
@@ -53,6 +55,7 @@ async function seedDemoData() {
         municipality_code: '43442',
         area_label: '高森エリア',
         default_capacity: 2,
+        notify_email: 'demo-notify-hosp003@example.invalid',
       },
       {
         facility_code: 'HOSP-004',
@@ -60,20 +63,22 @@ async function seedDemoData() {
         municipality_code: '43100',
         area_label: '熊本都市圏エリア',
         default_capacity: 4,
+        notify_email: 'demo-notify-hosp004@example.invalid',
       },
     ];
 
     for (const f of facilities) {
       await tx.run(
-        `INSERT INTO facilities (facility_code, name, municipality_code, area_label, default_capacity, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        `INSERT INTO facilities (facility_code, name, municipality_code, area_label, default_capacity, notify_email, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
          ON CONFLICT(facility_code) DO UPDATE SET
            name = excluded.name,
            municipality_code = excluded.municipality_code,
            area_label = excluded.area_label,
            default_capacity = excluded.default_capacity,
+           notify_email = COALESCE(NULLIF(facilities.notify_email, ''), excluded.notify_email),
            updated_at = excluded.updated_at`,
-        [f.facility_code, f.name, f.municipality_code, f.area_label, f.default_capacity, nowIso, nowIso]
+        [f.facility_code, f.name, f.municipality_code, f.area_label, f.default_capacity, f.notify_email, nowIso, nowIso]
       );
     }
 

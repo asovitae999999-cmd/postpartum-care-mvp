@@ -73,6 +73,7 @@ async function createFacility(req, res, next) {
       municipality_code,
       area_label,
       default_capacity,
+      notify_email,
       is_active,
     } = req.body || {};
     const result = await adminService.createFacility({
@@ -81,6 +82,7 @@ async function createFacility(req, res, next) {
       municipalityCode: municipality_code,
       areaLabel: area_label,
       defaultCapacity: default_capacity,
+      notifyEmail: notify_email,
       isActive: is_active !== undefined ? Boolean(is_active) : true,
       adminUserId: req.user.userId,
     });
@@ -99,6 +101,7 @@ async function updateFacility(req, res, next) {
       municipality_code,
       area_label,
       default_capacity,
+      notify_email,
       is_active,
     } = req.body || {};
     const result = await adminService.updateFacility({
@@ -108,6 +111,7 @@ async function updateFacility(req, res, next) {
       municipalityCode: municipality_code,
       areaLabel: area_label,
       defaultCapacity: default_capacity,
+      notifyEmail: notify_email,
       isActive: is_active,
       adminUserId: req.user.userId,
     });

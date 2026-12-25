@@ -3,6 +3,7 @@ const hospitalQueries = require('../db/queries/hospitalQueries');
 const ticketQueries = require('../db/queries/ticketQueries');
 const { recordAuditLog } = require('./auditService');
 const { AppError } = require('../utils/errors');
+const { parseAndValidateEmailList } = require('../utils/email');
 const {
   isValidDateString,
   todayDateString,
@@ -217,9 +218,54 @@ async function updateReservationStatus({ facilityId, reservationId, status, user
   });
 }
 
+async function getNotificationSettings(facilityId) {
+  const row = await db.get(hospitalQueries.FIND_FACILITY_NOTIFICATION, [facilityId]);
+  if (!row) {
+    throw new AppError(404, 'FACILITY_NOT_FOUND', '施設情報が見つかりません。');
+  }
+  return {
+    facility_id: row.id,
+    facility_code: row.facility_code,
+    facility_name: row.name,
+    notify_email: row.notify_email || '',
+    updated_at: row.updated_at,
+  };
+}
+
+async function updateNotificationSettings({ facilityId, notifyEmail, userId }) {
+  const normalized = parseAndValidateEmailList(notifyEmail);
+  const nowIso = new Date().toISOString();
+
+  await db.withImmediateTransaction(async (tx) => {
+    const existing = await tx.get(hospitalQueries.FIND_FACILITY_NOTIFICATION, [facilityId]);
+    if (!existing) {
+      throw new AppError(404, 'FACILITY_NOT_FOUND', '施設情報が見つかりません。');
+    }
+    await tx.run(hospitalQueries.UPDATE_FACILITY_NOTIFY_EMAIL, [normalized, nowIso, facilityId]);
+    await recordAuditLog(
+      {
+        actorType: 'hospital',
+        actorId: userId,
+        action: 'UPDATE_FACILITY_NOTIFY_EMAIL',
+        targetType: 'facility',
+        targetId: String(facilityId),
+      },
+      tx
+    );
+  });
+
+  return {
+    facility_id: facilityId,
+    notify_email: normalized || '',
+    updated_at: nowIso,
+  };
+}
+
 module.exports = {
   getFacilitySlots,
   upsertFacilitySlots,
   getFacilityReservations,
   updateReservationStatus,
+  getNotificationSettings,
+  updateNotificationSettings,
 };

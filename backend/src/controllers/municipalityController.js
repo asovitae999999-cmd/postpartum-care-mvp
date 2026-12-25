@@ -162,6 +162,31 @@ async function getSummary(req, res, next) {
   }
 }
 
+async function getNotificationSettings(req, res, next) {
+  try {
+    const { municipalityCode } = req.params;
+    const result = await municipalityService.getNotificationSettings(municipalityCode);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updateNotificationSettings(req, res, next) {
+  try {
+    const { municipalityCode } = req.params;
+    const { notify_email } = req.body || {};
+    const result = await municipalityService.updateNotificationSettings({
+      municipalityCode,
+      notifyEmail: notify_email,
+      userId: req.user.userId,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getContracts,
   updateContract,
@@ -172,4 +197,6 @@ module.exports = {
   getReservations,
   exportReservationsCsv,
   getSummary,
+  getNotificationSettings,
+  updateNotificationSettings,
 };

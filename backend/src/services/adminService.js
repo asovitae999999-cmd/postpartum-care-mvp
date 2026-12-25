@@ -4,6 +4,7 @@ const adminQueries = require('../db/queries/adminQueries');
 const { recordAuditLog } = require('./auditService');
 const { AppError } = require('../utils/errors');
 const { isValidDateString } = require('../utils/date');
+const { parseAndValidateEmailList } = require('../utils/email');
 
 const ALLOWED_ROLES = new Set(['hospital', 'municipality', 'system_admin']);
 const ALLOWED_ACTOR_TYPES = new Set(['public_ref', 'hospital', 'municipality', 'system_admin']);
@@ -22,16 +23,13 @@ async function listMunicipalities() {
 async function createMunicipality({ code, name, notifyEmail = null, isActive = true, adminUserId }) {
   const trimmedCode = String(code || '').trim();
   const trimmedName = String(name || '').trim();
-  const trimmedEmail = notifyEmail ? String(notifyEmail).trim() : null;
+  const trimmedEmail = parseAndValidateEmailList(notifyEmail);
 
   if (!/^\d{5}$/.test(trimmedCode)) {
     throw new AppError(400, 'INVALID_MUNICIPALITY_CODE', '自治体コードは5桁の数字で指定してください。');
   }
   if (!trimmedName || trimmedName.length > 100) {
     throw new AppError(400, 'INVALID_NAME', '自治体名は1〜100文字で指定してください。');
-  }
-  if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-    throw new AppError(400, 'INVALID_NOTIFY_EMAIL', '通知先メールアドレスの形式が不正です。');
   }
 
   const existing = await db.get(adminQueries.FIND_MUNICIPALITY_BY_CODE, [trimmedCode]);
@@ -90,10 +88,7 @@ async function updateMunicipality({ code, name, notifyEmail, isActive, adminUser
   }
 
   const nextEmail =
-    notifyEmail !== undefined ? (notifyEmail ? String(notifyEmail).trim() : null) : existing.notify_email;
-  if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
-    throw new AppError(400, 'INVALID_NOTIFY_EMAIL', '通知先メールアドレスの形式が不正です。');
-  }
+    notifyEmail !== undefined ? parseAndValidateEmailList(notifyEmail) : existing.notify_email;
 
   const activeFlag = typeof isActive === 'boolean' ? (isActive ? 1 : 0) : existing.is_active;
   const nowIso = new Date().toISOString();
@@ -177,6 +172,7 @@ async function createFacility({
   municipalityCode,
   areaLabel,
   defaultCapacity = 1,
+  notifyEmail = null,
   isActive = true,
   adminUserId,
 }) {
@@ -185,6 +181,7 @@ async function createFacility({
   const trimmedMuniCode = String(municipalityCode || '').trim();
   const trimmedArea = String(areaLabel || '').trim();
   const cap = Number(defaultCapacity);
+  const normalizedEmail = parseAndValidateEmailList(notifyEmail);
 
   if (!trimmedCode || trimmedCode.length > 40) {
     throw new AppError(400, 'INVALID_FACILITY_CODE', '施設コードは1〜40文字で指定してください。');
@@ -220,6 +217,7 @@ async function createFacility({
       trimmedMuniCode,
       finalArea,
       cap,
+      normalizedEmail,
       activeFlag,
       nowIso,
       nowIso,
@@ -248,6 +246,7 @@ async function updateFacility({
   municipalityCode,
   areaLabel,
   defaultCapacity,
+  notifyEmail,
   isActive,
   adminUserId,
 }) {
@@ -268,6 +267,8 @@ async function updateFacility({
   const nextArea = areaLabel !== undefined ? String(areaLabel).trim() : existing.area_label;
   const nextCap =
     defaultCapacity !== undefined ? Number(defaultCapacity) : Number(existing.default_capacity);
+  const nextEmail =
+    notifyEmail !== undefined ? parseAndValidateEmailList(notifyEmail) : existing.notify_email;
   const nextActive = typeof isActive === 'boolean' ? (isActive ? 1 : 0) : existing.is_active;
 
   if (!nextCode || !nextName || !nextArea) {
@@ -297,6 +298,7 @@ async function updateFacility({
       nextMuni,
       nextArea,
       nextCap,
+      nextEmail,
       nextActive,
       nowIso,
       id,
