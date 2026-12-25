@@ -26,13 +26,15 @@ async function getAvailability(req, res, next) {
 
 async function createReservation(req, res, next) {
   try {
-    const { ref_number, facility_id, checkin_date, nights, care_type } = req.body || {};
+    const { ref_number, facility_id, checkin_date, nights, care_type, confirm_email } =
+      req.body || {};
     const result = await publicService.createProvisionalReservation({
       refNumber: ref_number,
       facilityId: facility_id,
       checkinDate: checkin_date,
       nights,
       careType: care_type,
+      confirmEmail: confirm_email,
     });
     res.status(201).json(result);
   } catch (err) {

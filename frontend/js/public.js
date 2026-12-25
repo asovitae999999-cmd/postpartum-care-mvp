@@ -16,6 +16,7 @@
   const resCheckinDate = document.getElementById('resCheckinDate');
   const resNights = document.getElementById('resNights');
   const resCareType = document.getElementById('resCareType');
+  const resConfirmEmail = document.getElementById('resConfirmEmail');
   const myReservationsWrap = document.getElementById('myReservationsWrap');
   const refreshMyResBtn = document.getElementById('refreshMyResBtn');
 
@@ -277,16 +278,24 @@
     hideReceipt();
 
     try {
+      const confirmEmailVal = resConfirmEmail ? resConfirmEmail.value.trim() : '';
+      const payload = {
+        ref_number: currentRefNumber,
+        facility_id: Number(resFacilitySelect.value),
+        checkin_date: resCheckinDate.value,
+        nights: Number(resNights.value),
+        care_type: resCareType.value,
+      };
+      if (confirmEmailVal) {
+        payload.confirm_email = confirmEmailVal;
+      }
       const created = await apiRequest('/public/reservations', {
         method: 'POST',
-        body: {
-          ref_number: currentRefNumber,
-          facility_id: Number(resFacilitySelect.value),
-          checkin_date: resCheckinDate.value,
-          nights: Number(resNights.value),
-          care_type: resCareType.value,
-        },
+        body: payload,
       });
+      if (resConfirmEmail) {
+        resConfirmEmail.value = '';
+      }
       showReceipt(created);
       await loadAllForRef(currentRefNumber, false);
     } catch (err) {

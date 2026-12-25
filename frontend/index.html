@@ -127,6 +127,17 @@
                 <option value="rest_focus">休養重視</option>
               </select>
             </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="resConfirmEmail">確認メール送信先（任意・システムには保存しません）</label>
+              <input
+                type="email"
+                id="resConfirmEmail"
+                name="confirm_email"
+                placeholder="例: example@example.jp（空欄でもそのまま申込できます）"
+                autocomplete="off"
+              />
+              <span class="muted">入力されたメールアドレスは受付完了メール送信のみに使用し、DB・監査ログ・サーバーログには一切保存しません。</span>
+            </div>
           </div>
           <div style="margin-top: 16px;">
             <button type="submit" class="btn btn-primary" id="submitReservationBtn">この内容でWeb仮予約を申し込む</button>

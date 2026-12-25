@@ -48,6 +48,28 @@ function buildZeroPiiNotificationMessage(reservation, appBaseUrl, audience = 'mu
   return { subject, text, portalUrl };
 }
 
+function buildApplicantConfirmationMessage(reservation, appBaseUrl) {
+  const inquiryUrl = `${appBaseUrl}/`;
+  const subject = `【産後ケアWeb仮予約】受付完了のご案内（整理番号：${reservation.ref_number}）`;
+  const text = [
+    '宿泊型産後ケア事業のWeb仮予約を受け付けました。',
+    '',
+    `整理番号: ${reservation.ref_number}`,
+    `受付番号: ${reservation.reservation_code}`,
+    `予約施設: ${reservation.facility_name}`,
+    `希望日: ${reservation.checkin_date}（${reservation.nights}泊）`,
+    'ステータス: 仮予約受付（provisional）',
+    '',
+    '予約状況の照会画面URL:',
+    inquiryUrl,
+    '',
+    '※本メールアドレスはシステムに保存されていません。',
+    '※本メールには氏名等の個人情報は一切含まれていません。',
+  ].join('\n');
+
+  return { subject, text, inquiryUrl };
+}
+
 async function resolveMunicipalityNotifyEmail(municipalityCode, fallbackEmail) {
   const row = await db.get('SELECT notify_email FROM municipalities WHERE code = ?', [
     municipalityCode,
@@ -193,12 +215,87 @@ async function notifyHospitalOfReservation(reservation) {
   });
 }
 
+async function notifyApplicantOfReservation(reservation, applicantEmail) {
+  if (!applicantEmail) {
+    return { audience: 'applicant', mode: 'skipped', sent: false };
+  }
+
+  const mailCfg = getRuntimeMailConfig();
+  const targetId = reservation.reservation_code;
+
+  try {
+    const { subject, text } = buildApplicantConfirmationMessage(reservation, mailCfg.appBaseUrl);
+
+    // ゼロPII厳守：宛先アドレス自体はコンソールログにも監査ログにも一切出力・保存しない
+    if (!mailCfg.smtpHost) {
+      console.log(
+        `[notify:applicant:dry-run] reservation=${reservation.reservation_code} ref=${reservation.ref_number} applicant_notify=dry_run`
+      );
+      await recordAuditLog({
+        actorType: 'public_ref',
+        actorId: reservation.ref_number,
+        action: 'APPLICANT_NOTIFY_DRY_RUN',
+        targetType: 'reservation',
+        targetId,
+      });
+      return { audience: 'applicant', mode: 'dry_run', sent: false };
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: mailCfg.smtpHost,
+      port: mailCfg.smtpPort,
+      secure: mailCfg.smtpSecure,
+      auth: mailCfg.smtpUser ? { user: mailCfg.smtpUser, pass: mailCfg.smtpPass } : undefined,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 5000,
+    });
+
+    await transporter.sendMail({
+      from: mailCfg.mailFrom,
+      to: applicantEmail,
+      subject,
+      text,
+    });
+
+    console.log(
+      `[notify:applicant:sent] reservation=${reservation.reservation_code} ref=${reservation.ref_number} applicant_notify=sent`
+    );
+    await recordAuditLog({
+      actorType: 'public_ref',
+      actorId: reservation.ref_number,
+      action: 'APPLICANT_NOTIFY_SENT',
+      targetType: 'reservation',
+      targetId,
+    });
+    return { audience: 'applicant', mode: 'smtp', sent: true };
+  } catch (err) {
+    console.error(
+      `[notify:applicant:failed] reservation=${reservation.reservation_code} applicant_notify=failed code=${err.code || 'SMTP_ERROR'}`
+    );
+    try {
+      await recordAuditLog({
+        actorType: 'public_ref',
+        actorId: reservation.ref_number,
+        action: 'APPLICANT_NOTIFY_FAILED',
+        targetType: 'reservation',
+        targetId,
+      });
+    } catch (_auditErr) {
+      // Ignore secondary audit failure
+    }
+    return { audience: 'applicant', mode: mailCfg.smtpHost ? 'smtp' : 'dry_run', sent: false };
+  }
+}
+
 /**
- * 仮予約完了後に関係自治体および予約対象病院の両方へゼロPII通知を実行する。
+ * 仮予約完了後に関係自治体・予約対象病院（および任意で申込者確認メール）へゼロPII通知を実行する。
+ * 申込者メールアドレスはメモリ上での送信のみに使用し、DB・ログへは一切保存・出力しない。
  * いずれか一方が失敗しても他方を阻害せず、仮予約DB登録もロールバックしない。
  */
-async function notifyOnProvisionalReservation(reservation) {
-  const [municipalityResult, hospitalResult] = await Promise.all([
+async function notifyOnProvisionalReservation(reservation, options = {}) {
+  const applicantEmail = options.applicantEmail || null;
+  const tasks = [
     notifyMunicipalityOfReservation(reservation).catch((err) => ({
       audience: 'municipality',
       sent: false,
@@ -209,13 +306,30 @@ async function notifyOnProvisionalReservation(reservation) {
       sent: false,
       error: err.message,
     })),
-  ]);
-  return { municipality: municipalityResult, hospital: hospitalResult };
+  ];
+
+  if (applicantEmail) {
+    tasks.push(
+      notifyApplicantOfReservation(reservation, applicantEmail).catch(() => ({
+        audience: 'applicant',
+        sent: false,
+      }))
+    );
+  }
+
+  const [municipalityResult, hospitalResult, applicantResult] = await Promise.all(tasks);
+  return {
+    municipality: municipalityResult,
+    hospital: hospitalResult,
+    applicant: applicantResult || { audience: 'applicant', mode: 'skipped', sent: false },
+  };
 }
 
 module.exports = {
   buildZeroPiiNotificationMessage,
+  buildApplicantConfirmationMessage,
   notifyMunicipalityOfReservation,
   notifyHospitalOfReservation,
+  notifyApplicantOfReservation,
   notifyOnProvisionalReservation,
 };

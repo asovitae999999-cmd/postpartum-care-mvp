@@ -175,11 +175,26 @@ async function createProvisionalReservation({
   checkinDate,
   nights,
   careType = 'standard',
+  confirmEmail = null,
 }) {
   validateRefFormat(refNumber);
 
   const parsedFacilityId = Number(facilityId);
   const parsedNights = Number(nights);
+  const trimmedConfirmEmail = confirmEmail ? String(confirmEmail).trim() : null;
+
+  if (trimmedConfirmEmail) {
+    if (
+      trimmedConfirmEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedConfirmEmail)
+    ) {
+      throw new AppError(
+        400,
+        'INVALID_CONFIRM_EMAIL',
+        '確認メール送信先のメールアドレス形式が不正です。'
+      );
+    }
+  }
 
   if (!Number.isInteger(parsedFacilityId) || parsedFacilityId <= 0) {
     throw new AppError(400, 'INVALID_FACILITY_ID', '施設IDが不正です。');
@@ -341,9 +356,12 @@ async function createProvisionalReservation({
     };
   });
 
-  // DBコミット成功後に関係自治体および予約対象病院へゼロPII同時通知（通知失敗でも仮予約はロールバックしない）
+  // DBコミット成功後に関係自治体・予約対象病院（および任意で確認メール送信先）へゼロPII通知
+  // ※ confirmEmail は送信処理のみに使用し、DB・レスポンス・ログへは一切保存・出力しない
   try {
-    await notifyOnProvisionalReservation(createdReservation);
+    await notifyOnProvisionalReservation(createdReservation, {
+      applicantEmail: trimmedConfirmEmail,
+    });
   } catch (_notifyErr) {
     // notificationService 内で捕捉済だが二重防御として握りつぶす
   }
